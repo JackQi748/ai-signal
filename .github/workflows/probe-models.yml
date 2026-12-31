@@ -8,16 +8,22 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe GitHub Models with GITHUB_TOKEN
+      - name: Probe GitHub Models in detail
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          echo "--- chat ---"
-          curl -sS -m 90 -o /tmp/resp.json -w "HTTP %{http_code}\n" -X POST "https://models.github.ai/inference/chat/completions" \
+          echo "=== 1. chat with headers ==="
+          curl -sS -m 90 -D /tmp/h.txt -o /tmp/resp.json -w "HTTP %{http_code} bytes=%{size_download} ct=%{content_type}\n" -X POST "https://models.github.ai/inference/chat/completions" \
             -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/json" \
             -d '{"model":"openai/gpt-4o-mini","messages":[{"role":"user","content":"用一句话中文说明什么是大模型"}],"max_tokens":100}' || true
-          head -c 1200 /tmp/resp.json; echo
-          echo "--- catalog ---"
-          curl -sS -m 30 -o /tmp/models.json -w "HTTP %{http_code}\n" -H "Authorization: Bearer $GH_TOKEN" "https://models.github.ai/catalog/models" || true
-          jq -r 'if type=="array" then "count " + (length|tostring) else . end' /tmp/models.json 2>/dev/null | head -3 || head -c 300 /tmp/models.json
-          jq -r '.[].id' /tmp/models.json 2>/dev/null | grep -E "^(openai|deepseek|meta|microsoft)/" | head -40
+          echo "--- response headers ---"; head -20 /tmp/h.txt | tr -d '\r'
+          echo "--- response body (first 600 bytes) ---"; head -c 600 /tmp/resp.json; echo
+          echo "=== 2. catalog ==="
+          curl -sS -m 30 -D /tmp/h2.txt -o /tmp/models.json -w "HTTP %{http_code} bytes=%{size_download} ct=%{content_type}\n" -H "Authorization: Bearer $GH_TOKEN" "https://models.github.ai/catalog/models" || true
+          head -8 /tmp/h2.txt | tr -d '\r'
+          head -c 500 /tmp/models.json; echo
+          echo "=== 3. old endpoint models.inference.ai.azure.com ==="
+          curl -sS -m 30 -o /tmp/old.json -w "HTTP %{http_code} bytes=%{size_download}\n" -H "Authorization: Bearer $GH_TOKEN" "https://models.inference.ai.azure.com/models" || true
+          head -c 300 /tmp/old.json; echo
+          echo "=== 4. dns ==="
+          getent hosts models.github.ai || true

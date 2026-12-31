@@ -1,0 +1,88 @@
+name: 更新日报并部署到 GitHub Pages
+
+on:
+  # 每天北京时间 08:00 / 12:00 / 18:00 各抓取一次（cron 使用 UTC）
+  schedule:
+    - cron: "0 0,4,10 * * *"
+  # 推送到 main 时只重新部署，不抓取
+  push:
+    branches: [main]
+  # 也可以在 Actions 页面手动触发
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  update-data:
+    # 仅定时任务与手动触发时才抓取数据；push 触发的运行直接跳过本 job
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: 抓取并生成日报
+        env:
+          # 可选：配置仓库 Secret / Variable 后启用大模型增强分析，不配置则使用内置规则分析
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          WINDOW_HOURS: "36"
+          MAX_DAYS: "14"
+        run: node scripts/fetch-news.mjs
+
+      - name: 提交数据更新
+        run: |
+          if git diff --quiet -- assets/data; then
+            echo "数据无变化，跳过提交"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/data/news.json assets/data/news-data.js
+          git commit -m "data: 更新 $(TZ=Asia/Shanghai date +%Y-%m-%d) AI 日报"
+          git pull --rebase --autostash origin "${{ github.event.repository.default_branch }}"
+          git push
+
+  deploy:
+    needs: update-data
+    # update-data 在 push 触发时会被跳过，此时仍需部署，因此用 always() 并排除失败情况
+    if: always() && (needs.update-data.result == 'success' || needs.update-data.result == 'skipped')
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 检出最新代码（包含刚提交的数据）
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: 配置 Pages
+        uses: actions/configure-pages@v5
+
+      - name: 打包静态站点
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - name: 部署到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

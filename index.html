@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>AI 每日信号 — 每天 3 分钟，看懂 AI 新闻与背后的原因</title>
+  <meta name="description" content="每日自动收录全球 AI 新闻资讯，按主题整理，并为每条新闻给出「为什么发生」的原因分析与观察指标。界面简洁、响应式，适合每天快速浏览与收藏。">
+  <meta name="author" content="AI 每日信号">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <link rel="canonical" href="https://jackqi748.github.io/ai-signal/">
+
+  <!-- Open Graph / 社交分享 -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="AI 每日信号">
+  <meta property="og:title" content="AI 每日信号 — 每天 3 分钟，看懂 AI 新闻与背后的原因">
+  <meta property="og:description" content="每日 AI 新闻精选 + 原因解读：发生了什么、为什么发生、可能影响什么。">
+  <meta property="og:url" content="https://jackqi748.github.io/ai-signal/">
+  <meta property="og:locale" content="zh_CN">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="AI 每日信号 — 每天 3 分钟，看懂 AI 新闻与背后的原因">
+  <meta name="twitter:description" content="每日 AI 新闻精选 + 原因解读：发生了什么、为什么发生、可能影响什么。">
+
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23000'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='4.5' stroke-linecap='round'%3E%3Cpath d='M17 27a20 20 0 0 1 30 0'/%3E%3Cpath d='M24 35a11 11 0 0 1 16 0'/%3E%3Ccircle cx='32' cy='44' r='2.6' fill='%23fff' stroke='none'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/css/style.css">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "AI 每日信号",
+    "alternateName": "AI Daily Signal",
+    "url": "https://jackqi748.github.io/ai-signal/",
+    "description": "每日自动收录 AI 新闻资讯，并提供原因分析与观察指标。",
+    "inLanguage": "zh-CN"
+  }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#news">跳到今日要闻</a>
+
+  <!-- ============ SVG 图标库 ============ -->
+  <svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
+    <symbol id="i-mark" viewBox="0 0 24 24">
+      <path d="M4 10a12 12 0 0 1 16 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M7.2 13.4a7.4 7.4 0 0 1 9.6 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="12" cy="17.2" r="1.5" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24">
+      <path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-bookmark" viewBox="0 0 24 24">
+      <path d="M7 4.5h10a1 1 0 0 1 1 1V20l-6-3.6L6 20V5.5a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-bookmark-fill" viewBox="0 0 24 24">
+      <path d="M7 4.5h10a1 1 0 0 1 1 1V20l-6-3.6L6 20V5.5a1 1 0 0 1 1-1z" fill="currentColor" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-search" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="6.2" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <path d="M15.8 15.8L20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M12 2.8v2.1M12 19.1v2.1M2.8 12h2.1M19.1 12h2.1M5.5 5.5l1.5 1.5M17 17l1.5 1.5M18.5 5.5L17 7M7 17l-1.5 1.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24">
+      <path d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24">
+      <path d="M4.5 8h15M4.5 16h15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24">
+      <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24">
+      <path d="M7 17L17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24">
+      <path d="M12 3l1.9 5.4L19.5 10l-5.6 1.6L12 17l-1.9-5.4L4.5 10l5.6-1.6L12 3z" fill="currentColor"/>
+      <path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z" fill="currentColor"/>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+      <path d="M5 7h14M10 7V5h4v2M7 7l.8 12h8.4L17 7M10 11v5M14 11v5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+  </svg>
+
+  <!-- ============ 顶部导航 ============ -->
+  <header class="nav" id="nav">
+    <div class="nav__inner">
+      <a class="brand" href="#top" aria-label="AI 每日信号 · 回到顶部">
+        <svg class="brand__mark" aria-hidden="true"><use href="#i-mark"/></svg>
+        <span class="brand__name">AI 每日信号</span>
+      </a>
+
+      <nav class="nav__links" aria-label="主导航">
+        <a href="#news">今日要闻</a>
+        <a href="#reasons">原因解读</a>
+        <a href="#archive">归档</a>
+        <a href="#favorites">我的收藏<span class="badge" id="navFavCount" hidden>0</span></a>
+        <a href="#about">关于</a>
+      </nav>
+
+      <div class="nav__tools">
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="切换深浅色" title="切换深浅色">
+          <svg class="icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+          <svg class="icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+        </button>
+        <button class="icon-btn nav__search-btn" id="navSearchBtn" type="button" aria-label="搜索要闻" title="搜索要闻">
+          <svg aria-hidden="true"><use href="#i-search"/></svg>
+        </button>
+        <button class="icon-btn nav__burger" id="menuBtn" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="mobileMenu">
+          <svg class="icon-menu" aria-hidden="true"><use href="#i-menu"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 移动端全屏菜单 -->
+  <div class="menu" id="mobileMenu" hidden>
+    <nav class="menu__inner" aria-label="移动端导航">
+      <a href="#news" data-close>今日要闻</a>
+      <a href="#reasons" data-close>原因解读</a>
+      <a href="#archive" data-close>归档</a>
+      <a href="#favorites" data-close>我的收藏<span class="badge" id="menuFavCount" hidden>0</span></a>
+      <a href="#about" data-close>关于</a>
+    </nav>
+    <p class="menu__foot">每天 3 分钟，看懂 AI 发生了什么，以及为什么。</p>
+  </div>
+
+  <main id="top">
+    <!-- ============ Hero ============ -->
+    <section class="hero section--dark" aria-labelledby="heroTitle">
+      <div class="hero__glow" aria-hidden="true"></div>
+      <div class="wrap hero__inner">
+        <p class="hero__eyebrow" id="heroEyebrow">每日 AI 新闻与原因解读</p>
+        <h1 class="hero__title" id="heroTitle">看懂 AI 的每一天。</h1>
+        <p class="hero__sub">今天发生了什么，以及<span class="hl">为什么发生</span>。<br class="br-wide">每天三分钟，读完 AI 圈的要紧事。</p>
+        <div class="hero__cta">
+          <a class="link-arrow" href="#news">阅读今日要闻<svg aria-hidden="true"><use href="#i-chevron"/></svg></a>
+          <a class="link-arrow" href="#reasons">查看原因解读<svg aria-hidden="true"><use href="#i-chevron"/></svg></a>
+        </div>
+        <div class="hero__brief" id="heroBrief" hidden>
+          <span class="hero__brief-tag"><svg aria-hidden="true"><use href="#i-spark"/></svg>今日一句话</span>
+          <p id="heroLead"></p>
+        </div>
+      </div>
+      <a class="hero__scroll" href="#overview" aria-label="向下滚动查看速览"><span aria-hidden="true"></span></a>
+    </section>
+
+    <!-- ============ 今日速览 ============ -->
+    <section class="section" id="overview" aria-labelledby="overviewTitle">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <h2 class="sec-title" id="overviewTitle">先看重点。</h2>
+          <p class="sec-sub" id="overviewSub">今天最值得知道的几个数字，和三条必读。</p>
+        </header>
+        <div class="stats reveal" id="stats" style="--d:80ms"></div>
+        <div class="must" id="mustRead" aria-label="今日必读"></div>
+      </div>
+    </section>
+
+    <!-- ============ 今日要闻 ============ -->
+    <section class="section section--soft" id="news" aria-labelledby="newsTitle">
+      <div class="wrap">
+        <header class="sec-head sec-head--row reveal">
+          <div>
+            <h2 class="sec-title" id="newsTitle">今日要闻。</h2>
+            <p class="sec-sub" id="newsSub">按主题筛选；每条都附「为什么发生」的原因分析。</p>
+          </div>
+          <div class="search" role="search">
+            <svg class="search__icon" aria-hidden="true"><use href="#i-search"/></svg>
+            <input id="searchInput" type="search" placeholder="搜索标题、公司或主题" aria-label="搜索今日要闻" autocomplete="off" spellcheck="false">
+            <button class="search__clear" id="searchClear" type="button" aria-label="清空搜索" hidden>
+              <svg aria-hidden="true"><use href="#i-close"/></svg>
+            </button>
+          </div>
+        </header>
+        <div class="chips" id="filters" role="group" aria-label="按主题筛选" style="--d:60ms"></div>
+        <div class="news-grid" id="newsGrid" aria-live="polite"></div>
+        <p class="empty" id="newsEmpty" hidden>没有找到匹配的条目。换一个关键词或主题试试。</p>
+      </div>
+    </section>
+
+    <!-- ============ 原因解读 ============ -->
+    <section class="section section--dark" id="reasons" aria-labelledby="reasonsTitle">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <h2 class="sec-title" id="reasonsTitle">为什么会发生。</h2>
+          <p class="sec-sub">把今天的新闻放在一起看，背后是几条清晰的逻辑。</p>
+        </header>
+        <div class="themes" id="themes"></div>
+      </div>
+    </section>
+
+    <!-- ============ 归档 ============ -->
+    <section class="section" id="archive" aria-labelledby="archiveTitle">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <h2 class="sec-title" id="archiveTitle">归档。</h2>
+          <p class="sec-sub">每天一期，回看 AI 是怎么走到今天的。</p>
+        </header>
+        <ol class="archive" id="archiveList"></ol>
+      </div>
+    </section>
+
+    <!-- ============ 我的收藏 ============ -->
+    <section class="section section--soft" id="favorites" aria-labelledby="favTitle">
+      <div class="wrap">
+        <header class="sec-head sec-head--row reveal">
+          <div>
+            <h2 class="sec-title" id="favTitle">我的收藏。</h2>
+            <p class="sec-sub">收藏保存在这台设备的浏览器里，随时回来继续读。</p>
+          </div>
+          <button class="text-btn" id="clearFavs" type="button" hidden>
+            <svg aria-hidden="true"><use href="#i-trash"/></svg>清空收藏
+          </button>
+        </header>
+        <div class="favs" id="favList"></div>
+        <div class="empty-card" id="favEmpty">
+          <svg aria-hidden="true"><use href="#i-bookmark"/></svg>
+          <p class="empty-card__title">还没有收藏。</p>
+          <p class="empty-card__text">点任意要闻右上角的书签图标，它就会出现在这里。</p>
+          <a class="btn-pill" href="#news">去浏览今日要闻</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 关于 ============ -->
+    <section class="section" id="about" aria-labelledby="aboutTitle">
+      <div class="wrap about">
+        <div class="about__intro reveal">
+          <h2 class="sec-title" id="aboutTitle">关于这个站点。</h2>
+          <p class="sec-sub">一个每天自动更新的 AI 新闻简报：不只告诉你发生了什么，还试着解释为什么。</p>
+        </div>
+        <div class="about__body reveal" style="--d:80ms">
+          <h3>内容从哪来</h3>
+          <p>脚本会定时（默认每天三次）从下列公开 RSS 与接口抓取最近 36 小时的 AI 新闻，做去重、分类和重要性排序，再筛选出当天最值得读的条目。标题与摘要保留原文，正文请点「阅读原文」查看。</p>
+          <ul class="sources" id="sourceList"></ul>
+
+          <h3>原因分析怎么做</h3>
+          <p>每条新闻会从四个角度拆解：<strong>直接原因</strong>（触发这件事的因素）、<strong>深层动因</strong>（行业竞争、成本或政策的结构性背景）、<strong>可能影响</strong>（会传导到谁、改变什么）和<strong>观察指标</strong>（后续该盯什么）。默认由内置的规则引擎生成；如果配置了大模型 API，会由模型给出更具体的解读，并在卡片上标出「AI 精评」。</p>
+
+          <h3>怎么读</h3>
+          <p>时间紧，只看「先看重点」里的三条必读；想弄懂来龙去脉，看「为什么会发生」；关注某一个方向，用主题筛选；有价值的条目点书签收藏，方便之后回看。</p>
+
+          <h3>版权与免责</h3>
+          <p>本站只聚合公开的标题、摘要与链接，版权归原媒体与作者所有。原因分析为自动生成的参考观点，不构成投资或决策建议。</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ 页脚 ============ -->
+  <footer class="footer">
+    <div class="wrap footer__inner">
+      <div class="footer__brand">
+        <svg aria-hidden="true"><use href="#i-mark"/></svg>
+        <span>AI 每日信号</span>
+      </div>
+      <p class="footer__note">每天 3 分钟，看懂 AI 发生了什么，以及为什么发生。</p>
+      <nav class="footer__links" aria-label="页脚导航">
+        <a href="#news">今日要闻</a>
+        <a href="#reasons">原因解读</a>
+        <a href="#archive">归档</a>
+        <a href="#favorites">我的收藏</a>
+        <a href="#about">关于</a>
+      </nav>
+      <p class="footer__legal">内容来自公开 RSS，版权归原媒体所有 · 分析为自动生成，仅供参考 · <span id="footerUpdated">每日自动更新</span></p>
+    </div>
+  </footer>
+
+  <!-- 返回顶部 -->
+  <button class="to-top" id="toTop" type="button" aria-label="回到顶部" hidden>
+    <svg aria-hidden="true" style="transform: rotate(-90deg)"><use href="#i-chevron"/></svg>
+  </button>
+
+  <!-- 轻提示 -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="assets/data/news-data.js" defer></script>
+  <script src="assets/js/app.js" defer></script>
+</body>
+</html>

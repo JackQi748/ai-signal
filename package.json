@@ -1,0 +1,16 @@
+{
+  "name": "ai-signal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI 每日信号：每日 AI 新闻聚合 + 原因解读的静态站点",
+  "type": "module",
+  "scripts": {
+    "fetch": "node scripts/fetch-news.mjs",
+    "fetch:dry": "node scripts/fetch-news.mjs --dry",
+    "dev": "python3 -m http.server 4173 --bind 127.0.0.1",
+    "check": "node --check scripts/fetch-news.mjs && node --check scripts/lib/rss.mjs && node --check scripts/lib/analyze.mjs && node --check scripts/lib/llm.mjs && node --check assets/js/app.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -2,28 +2,18 @@ name: probe-models
 on:
   workflow_dispatch:
 permissions:
-  models: read
   contents: read
 jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe GitHub Models in detail
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Probe keyless LLM endpoints from runner
         run: |
-          echo "=== 1. chat with headers ==="
-          curl -sS -m 90 -D /tmp/h.txt -o /tmp/resp.json -w "HTTP %{http_code} bytes=%{size_download} ct=%{content_type}\n" -X POST "https://models.github.ai/inference/chat/completions" \
-            -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/json" \
-            -d '{"model":"openai/gpt-4o-mini","messages":[{"role":"user","content":"用一句话中文说明什么是大模型"}],"max_tokens":100}' || true
-          echo "--- response headers ---"; head -20 /tmp/h.txt | tr -d '\r'
-          echo "--- response body (first 600 bytes) ---"; head -c 600 /tmp/resp.json; echo
-          echo "=== 2. catalog ==="
-          curl -sS -m 30 -D /tmp/h2.txt -o /tmp/models.json -w "HTTP %{http_code} bytes=%{size_download} ct=%{content_type}\n" -H "Authorization: Bearer $GH_TOKEN" "https://models.github.ai/catalog/models" || true
-          head -8 /tmp/h2.txt | tr -d '\r'
-          head -c 500 /tmp/models.json; echo
-          echo "=== 3. old endpoint models.inference.ai.azure.com ==="
-          curl -sS -m 30 -o /tmp/old.json -w "HTTP %{http_code} bytes=%{size_download}\n" -H "Authorization: Bearer $GH_TOKEN" "https://models.inference.ai.azure.com/models" || true
-          head -c 300 /tmp/old.json; echo
-          echo "=== 4. dns ==="
-          getent hosts models.github.ai || true
+          echo "=== pollinations POST /openai ==="
+          curl -sS -m 60 -o /tmp/poll.json -w "HTTP %{http_code} bytes=%{size_download} ct=%{content_type}\n" -X POST "https://text.pollinations.ai/openai" \
+            -H "Content-Type: application/json" \
+            -d '{"model":"openai","messages":[{"role":"user","content":"用一句话说明什么是大模型"}],"max_tokens":80}' || true
+          head -c 700 /tmp/poll.json; echo
+          echo "=== pollinations GET ==="
+          curl -sS -m 30 -o /tmp/poll2.txt -w "HTTP %{http_code} bytes=%{size_download}\n" "https://text.pollinations.ai/%E4%BD%A0%E5%A5%BD" || true
+          head -c 200 /tmp/poll2.txt; echo

@@ -16,18 +16,8 @@ jobs:
           curl -sS -m 90 -o /tmp/resp.json -w "HTTP %{http_code}\n" -X POST "https://models.github.ai/inference/chat/completions" \
             -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/json" \
             -d '{"model":"openai/gpt-4o-mini","messages":[{"role":"user","content":"用一句话中文说明什么是大模型"}],"max_tokens":100}' || true
-          head -c 1500 /tmp/resp.json; echo
-          echo "--- catalog (filtered) ---"
+          head -c 1200 /tmp/resp.json; echo
+          echo "--- catalog ---"
           curl -sS -m 30 -o /tmp/models.json -w "HTTP %{http_code}\n" -H "Authorization: Bearer $GH_TOKEN" "https://models.github.ai/catalog/models" || true
-          python3 -c "
-import json
-try:
-    d=json.load(open('/tmp/models.json'))
-    ids=[m.get('id') for m in d]
-    print('count', len(ids))
-    print('openai:', [i for i in ids if i.startswith('openai/')][:12])
-    print('deepseek:', [i for i in ids if 'deepseek' in i][:6])
-    print('meta:', [i for i in ids if i.startswith('meta/')][:6])
-except Exception as e:
-    print('parse fail', e, open('/tmp/models.json').read()[:400])
-"
+          jq -r 'if type=="array" then "count " + (length|tostring) else . end' /tmp/models.json 2>/dev/null | head -3 || head -c 300 /tmp/models.json
+          jq -r '.[].id' /tmp/models.json 2>/dev/null | grep -E "^(openai|deepseek|meta|microsoft)/" | head -40

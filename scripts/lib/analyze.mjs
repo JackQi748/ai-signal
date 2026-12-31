@@ -1,6 +1,7 @@
 /**
  * 规则分析引擎：分类、重要性打分、逐条原因分析、当日主题聚合。
- * 不依赖任何外部服务；若配置了 LLM（见 llm.mjs），可用模型结果覆盖这里的文本。
+ * 不依赖任何外部服务；卡片的原因分析始终来自这里（前端标注「规则解读」）。
+ * 大模型只负责当天的「AI 精评」（见 llm.mjs），不覆盖卡片文本。
  */
 
 export const CATEGORIES = {
@@ -473,16 +474,18 @@ export function buildOverview(date, items, themes, sources) {
   };
 }
 
-export function buildBriefing(date, items, { sourceTotal = 0, lead = null, llmThemes = null } = {}) {
+export function buildBriefing(date, items, { sourceTotal = 0, editorial = null } = {}) {
   const sorted = [...items].sort((a, b) => b.score - a.score);
-  const themes = llmThemes && llmThemes.length ? llmThemes : buildThemes(sorted);
+  const themes = buildThemes(sorted);
   const overview = buildOverview(date, sorted, themes, sourceTotal);
-  if (lead) overview.lead = lead;
-  return {
+  const day = {
     date,
     generatedAt: new Date().toISOString(),
     overview,
     items: sorted,
     themes,
   };
+  // AI 精评：大模型生成的当日短评；生成失败时不含该字段，前端自动隐藏对应区块
+  if (editorial) day.editorial = editorial;
+  return day;
 }

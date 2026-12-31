@@ -20,7 +20,7 @@
   const STORAGE_KEYS = { favs: 'aisignal.favs.v1', theme: 'aisignal.theme.v1' };
   const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
   const CAT_ORDER = ['model', 'chip', 'capital', 'policy', 'app', 'safety', 'research', 'other'];
-  const SECTION_IDS = ['news', 'reasons', 'archive', 'favorites', 'about'];
+  const SECTION_IDS = ['editorial', 'news', 'reasons', 'archive', 'favorites', 'about'];
 
   const state = {
     data: null,
@@ -42,6 +42,10 @@
     overviewSub: $('#overviewSub'),
     stats: $('#stats'),
     mustRead: $('#mustRead'),
+    editorial: $('#editorial'),
+    editorialCard: $('#editorialCard'),
+    editorialSub: $('#editorialSub'),
+    editorialLinks: $$('[data-editorial-link]'),
     newsSub: $('#newsSub'),
     filters: $('#filters'),
     newsGrid: $('#newsGrid'),
@@ -199,6 +203,7 @@
     if (!day) return;
     renderHero(day);
     renderOverview(day, first);
+    renderEditorial(day);
     renderFilters(day);
     renderNews(day);
     renderThemes(day, first);
@@ -223,6 +228,53 @@
     // 文档标题跟随当前期
     const prefix = isLatest && isToday ? '今日' : fmtCn(state.date);
     document.title = `${prefix} AI 要闻 · AI 每日信号`;
+  }
+
+  // AI 精评：由大模型生成的当日短评。缺失时整块隐藏，导航入口一并收起。
+  function renderEditorial(day) {
+    const ed = day && day.editorial;
+    const valid = !!(ed && ed.by === 'llm' && ed.headline && ed.text);
+    if (el.editorial) el.editorial.hidden = !valid;
+    el.editorialLinks.forEach((a) => {
+      a.hidden = !valid;
+    });
+    if (!el.editorialCard) return;
+    if (!valid) {
+      el.editorialCard.innerHTML = '';
+      return;
+    }
+
+    const points = (Array.isArray(ed.points) ? ed.points : []).filter(Boolean).slice(0, 3);
+    const total = (day.items || []).length;
+    const updated = ed.generatedAt ? fmtDateTime(ed.generatedAt) : '';
+
+    el.editorialCard.innerHTML = `
+      <header class="ed__head">
+        <p class="ed__eyebrow"><svg aria-hidden="true"><use href="#i-spark"/></svg>今日主线</p>
+        <h3 class="ed__headline">${esc(ed.headline)}</h3>
+      </header>
+      <div class="ed__body">
+        <p class="ed__text">${esc(ed.text)}</p>
+        ${
+          points.length
+            ? `<ol class="ed__points">${points
+                .map(
+                  (pt, i) =>
+                    `<li><span class="ed__num" aria-hidden="true">${pad2(i + 1)}</span><span>${esc(pt)}</span></li>`
+                )
+                .join('')}</ol>`
+            : ''
+        }
+      </div>
+      <footer class="ed__foot">
+        <span>由大模型基于当天 ${total} 条要闻生成</span>
+        ${updated ? `<span>生成于 ${esc(updated)}</span>` : ''}
+        <span>仅代表自动生成的参考观点</span>
+      </footer>`;
+
+    if (el.editorialSub) {
+      el.editorialSub.textContent = `${fmtCn(day.date)} · 模型读完全部 ${total} 条要闻后写下的判断。`;
+    }
   }
 
   function renderOverview(day, first) {
@@ -352,10 +404,9 @@
     const isOpen = state.open.has(it.id);
     const isFav = state.favs.has(it.id);
     const why = it.why || {};
-    const aiTag =
-      it.analysisBy === 'llm'
-        ? '<span class="ai-tag ai-tag--llm" title="由大模型生成的原因分析">AI 精评</span>'
-        : '<span class="ai-tag" title="由内置规则引擎自动生成的原因分析">规则解读</span>';
+    // 卡片上的原因分析始终来自内置规则引擎，标注固定为「规则解读」；
+    // 大模型只负责当天的「AI 精评」区块，两者不混用。
+    const aiTag = '<span class="ai-tag" title="由内置规则引擎自动生成的原因分析">规则解读</span>';
     const heat = it.heat > 0 ? `<span class="card__heat" title="社区热度">热度 ${Number(it.heat)}</span>` : '';
     const alsoOn =
       Array.isArray(it.alsoOn) && it.alsoOn.length > 0
@@ -835,7 +886,7 @@
     let current = '';
     for (const id of SECTION_IDS) {
       const section = document.getElementById(id);
-      if (section && section.offsetTop <= offset) current = id;
+      if (section && !section.hidden && section.offsetTop <= offset) current = id;
     }
     $$('.nav__links a').forEach((a) => {
       a.classList.toggle('is-active', a.getAttribute('href') === `#${current}`);

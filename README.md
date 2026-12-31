@@ -68,19 +68,28 @@ npm run check        # 语法检查（脚本与前端 JS）
 2. 只保留最近 `WINDOW_HOURS`（默认 36）小时内的内容，过滤早报 / 晚报类聚合文；
 3. 按 URL 规范化 + 标题相似度（bigram Jaccard ≥ 0.72）跨源去重；
 4. 规则分类到 8 个类别（模型与产品 / 算力与芯片 / 资本与商业 / 政策与监管 / 应用与落地 / 安全与治理 / 研究与突破 / 行业动态），按来源权重、关键词强度、社区热度、时效打分；
-5. 生成每条的原因分析（模板 + 关键词特化），聚合成当日 2–4 个主题，写入 `overview`（一句话综述、统计、三条必读）；
-6. 与已有的 `news.json` 合并，跨日去重（同一条只留在最新一期），只保留最近 `MAX_DAYS`（默认 14）天，最后同时写出 `news.json` 与 `news-data.js`。
+5. 生成每条的原因分析（规则引擎，卡片标注「规则解读」），聚合成当日 2–4 个主题，写入 `overview`（一句话综述、统计、三条必读）；
+6. 调用大模型为当天要闻写一篇「AI 精评」（主线判断 + 130–190 字短评 + 3 条观察点），写入当日 `editorial`；当天要闻没变化时沿用已有精评，不重复调用；生成失败时保留旧精评，没有就不显示该区块；
+7. 与已有的 `news.json` 合并，跨日去重（同一条只留在最新一期），只保留最近 `MAX_DAYS`（默认 14）天，最后同时写出 `news.json` 与 `news-data.js`。
 
 | 环境变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `WINDOW_HOURS` | `36` | 抓取时间窗（小时） |
 | `MAX_DAYS` | `14` | 数据文件保留天数（归档长度） |
 | `MAX_ITEMS_PER_DAY` | `28` | 每日最多收录条数（每源最多 6 条） |
-| `LLM_API_KEY` | 空 | 配置后启用大模型增强分析（也兼容 `OPENAI_API_KEY`） |
+| `LLM_API_KEY` | 空 | 选填，配置后「AI 精评」走你自己的模型服务（也兼容 `OPENAI_API_KEY`） |
 | `LLM_BASE_URL` | `https://api.openai.com/v1` | 兼容 OpenAI 接口的服务地址 |
-| `LLM_MODEL` | `gpt-4o-mini` | 分析模型 |
+| `LLM_MODEL` | `gpt-4o-mini`（免 key 时 `openai-fast`） | 精评使用的模型 |
+| `LLM_PROVIDER` | 空 | 设为 `off` 可关闭 AI 精评（等同 `LLM_DISABLED=1`） |
 
-> 不配置 `LLM_API_KEY` 时，全部由内置规则引擎生成，卡片上标注「规则解读」；配置后由模型重写摘要与原因分析，标注「AI 精评」。模型调用失败会自动回退到规则版本，不会让数据管线中断。
+> **卡片分析**始终由内置规则引擎生成，卡片上固定标注「规则解读」；**当天整体判断**由大模型写成一则「AI 精评」展示在页面顶部（`AI 精评。` 区块）。未配置 `LLM_API_KEY` 时默认使用免 key 的公共接口（Pollinations，约每 45 秒 1 次），开箱即用；配置了 key 则走你指定的模型，质量与稳定性更好。模型调用失败不会影响日报生成，页面会自动隐藏精评区块（或沿用当天已有的精评）。
+
+只想给已有的历史日报补写精评，不改动抓取结果：
+
+```bash
+npm run editorial            # 为所有已有日报重写 AI 精评
+npm run editorial -- --missing   # 只补写还没有精评的日期
+```
 
 ---
 
@@ -164,7 +173,7 @@ git push -u origin main
 | 定时任务没有按时跑 | 仓库 60 天无提交时 GitHub 会暂停 schedule | 手动 Run workflow 一次即可恢复；或任意提交一次 |
 | 线上数据没变化 | 36 小时窗口内没有新条目，或数据与上次完全相同（`git diff` 为空） | 正常现象；可手动 Run workflow 或调大 `WINDOW_HOURS` |
 | 图表/页面样式不对 | 浏览器缓存了旧 CSS | 强制刷新；本站 CSS/JS 用默认缓存策略，Pages 会按内容哈希更新 |
-| 想启用 AI 精评但没有效果 | 未配置 key 或 key 无效 | Settings → Secrets and variables → Actions → New repository secret：`LLM_API_KEY`；需要改服务地址时再加 Variables：`LLM_BASE_URL`、`LLM_MODEL`。查看日志里是否出现 `LLM 增强失败，回退到规则分析` |
+| 页面没有「AI 精评」区块 | 精评生成失败，或 `LLM_PROVIDER=off` 关闭了精评 | 看 Actions 日志里是否有 `AI 精评生成失败`；免费公共接口偶发限流，重跑即可；长期稳定建议配 Secret `LLM_API_KEY`（可选 Variables `LLM_BASE_URL`、`LLM_MODEL`） |
 
 **A9. 绑定自定义域名（可选）**
 
@@ -242,15 +251,15 @@ server {
 | 主题色、字体栈、圆角、间距、断点 | `assets/css/style.css` 顶部的 `:root` 与各区块样式 |
 | 数据源列表、源权重、每源条数 | `scripts/fetch-news.mjs` 的 `SOURCES` / `MAX_PER_SOURCE` |
 | 分类关键词、重要性打分、原因分析文案、主题模板 | `scripts/lib/analyze.mjs` |
-| 大模型提示词 | `scripts/lib/llm.mjs` 的 `SYSTEM_PROMPT` |
+| AI 精评的提示词、字数与条数限制 | `scripts/lib/llm.mjs` 的 `SYSTEM_PROMPT` / `normalizeEditorial` |
 | 归档天数、抓取窗口、每日条数 | 环境变量 `MAX_DAYS` / `WINDOW_HOURS` / `MAX_ITEMS_PER_DAY` |
-| 线上域名（canonical / og:url / sitemap / robots） | `index.html`、`sitemap.xml`、`robots.txt` 中的 `https://ai-signal.pages.dev` |
+| 线上域名（canonical / og:url / sitemap / robots） | `index.html`、`sitemap.xml`、`robots.txt` 中的 `https://jackqi748.github.io/ai-signal/` |
 
 ---
 
 ## 5. 数据与版权
 
 - 标题、摘要与链接来自各媒体的公开 RSS / 公开接口，**版权归原媒体与作者所有**，本站仅做聚合与导读，正文请点击「阅读原文」；
-- 原因分析为规则引擎或大模型自动生成的参考观点，不构成投资或决策建议；
+- 卡片原因分析与「AI 精评」均为自动生成的参考观点，不构成投资或决策建议；
 - 若要商用，请先确认各来源的转载与引用政策，或替换为已获授权的数据源；
 - 收藏数据只保存在访问者自己的浏览器 `localStorage` 中，不经过任何服务器。

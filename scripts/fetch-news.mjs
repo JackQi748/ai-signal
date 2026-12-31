@@ -4,14 +4,17 @@
  * 抓取公开 RSS / API → 过滤去重 → 分类打分 → 生成原因分析 → 写出数据文件
  *
  * 用法：
- *   node scripts/fetch-news.mjs            # 抓取并合并历史
- *   node scripts/fetch-news.mjs --dry      # 只打印结果，不写文件
+ *   node scripts/fetch-news.mjs              # 抓取并合并历史（含 AI 精评）
+ *   node scripts/fetch-news.mjs --dry        # 只打印结果，不写文件
+ *   node scripts/fetch-news.mjs --editorial  # 不抓取，只为已有日报补写/重写 AI 精评
+ *   node scripts/fetch-news.mjs --editorial --missing  # 只补写还没有 AI 精评的日子
  *
  * 环境变量：
  *   WINDOW_HOURS=36        抓取时间窗（小时）
  *   MAX_DAYS=14            数据文件保留的天数
  *   MAX_ITEMS_PER_DAY=28   每日最多收录条数
- *   LLM_API_KEY=...        可选，启用大模型增强分析（见 lib/llm.mjs）
+ *   LLM_API_KEY=...        可选，AI 精评使用你自己的 OpenAI 兼容模型（见 lib/llm.mjs）
+ *   LLM_PROVIDER=off       可选，关闭 AI 精评
  */
 
 import { createHash } from 'node:crypto';
@@ -30,7 +33,7 @@ import {
   buildThemes,
   buildBriefing,
 } from './lib/analyze.mjs';
-import { enhanceWithLLM, llmEnabled } from './lib/llm.mjs';
+import { generateEditorial, llmStatus } from './lib/llm.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -42,6 +45,7 @@ const MAX_DAYS = Number(process.env.MAX_DAYS || 14);
 const MAX_ITEMS_PER_DAY = Number(process.env.MAX_ITEMS_PER_DAY || 28);
 const MAX_PER_SOURCE = 6;
 const DRY_RUN = process.argv.includes('--dry');
+const EDITORIAL_ONLY = process.argv.includes('--editorial');
 
 /** 数据源：weight 越高，重要性打分时越靠前 */
 const SOURCES = [
@@ -324,51 +328,33 @@ function reconcileDays(days) {
 /* ------------------------------ 日报生成 ------------------------------ */
 
 async function buildDay(date, items, existingDay) {
-  const analysis = await enhanceWithLLM(date, items.slice(0, 14));
-  if (analysis) {
-    for (const item of items) {
-      const updated = analysis.items.get(item.id);
-      if (!updated) continue;
-      if (updated.summary) item.summary = updated.summary;
-      item.why = {
-        direct: updated.why.direct || item.why.direct,
-        driver: updated.why.driver || item.why.driver,
-        impact: updated.why.impact || item.why.impact,
-      };
-      if (updated.signal) item.signal = updated.signal;
-      item.analysisBy = 'llm';
-    }
-  }
-
-  let themes = null;
-  if (analysis && analysis.themes.length >= 2) {
-    themes = analysis.themes.map((theme) => {
-      const related = items.filter((it) => it.category === theme.category).slice(0, 4);
-      return {
-        ...theme,
-        categoryLabel: CATEGORIES[theme.category].label,
-        evidence: related.map((it) => it.id),
-        count: items.filter((it) => it.category === theme.category).length,
-      };
-    });
-    themes.forEach((t, i) => {
-      t.index = i + 1;
-      t.id = `theme-${t.category}-${i + 1}`;
-    });
-  }
-
-  const briefing = buildBriefing(date, items, {
-    sourceTotal: SOURCES.length + 1,
-    lead: analysis?.lead || null,
-    llmThemes: themes,
-  });
-
-  // 若与已有当日数据相比没有变化，保留原 generatedAt 之外的内容也行；这里直接使用新结果
-  if (existingDay && existingDay.items.length > briefing.items.length && items.length < 8) {
+  // 若与已有当日数据相比没有变化，保留旧版（避免抓取抖动时把一天的内容换少）
+  if (existingDay && existingDay.items.length > items.length && items.length < 8) {
     console.log(`  · ${date} 新抓到 ${items.length} 条，少于已有 ${existingDay.items.length} 条，保留旧版`);
     return existingDay;
   }
-  return briefing;
+
+  // 卡片文案固定来自规则引擎（前端标注「规则解读」）；大模型只负责当天的「AI 精评」
+  for (const item of items) item.analysisBy = 'rules';
+
+  const prevEditorial = existingDay && existingDay.editorial ? existingDay.editorial : null;
+  const sameItems =
+    !!prevEditorial &&
+    existingDay.items.length === items.length &&
+    (() => {
+      const prevIds = new Set(existingDay.items.map((it) => it.id));
+      return items.every((it) => prevIds.has(it.id));
+    })();
+
+  let editorial = prevEditorial;
+  if (DRY_RUN) {
+    editorial = null;
+  } else if (!sameItems) {
+    // 当天要闻有变化才重新请模型写；生成失败时沿用已有精评，不把当天的精评弄丢
+    editorial = (await generateEditorial(date, items)) || prevEditorial;
+  }
+
+  return buildBriefing(date, items, { sourceTotal: SOURCES.length + 1, editorial });
 }
 
 async function loadExisting() {
@@ -381,9 +367,67 @@ async function loadExisting() {
   }
 }
 
+async function writeOutput(output) {
+  await mkdir(path.dirname(OUT_JSON), { recursive: true });
+  await writeFile(OUT_JSON, JSON.stringify(output), 'utf8');
+  await writeFile(
+    OUT_JS,
+    `/* 自动生成，请勿手改。由 scripts/fetch-news.mjs 输出 */\nwindow.__AI_SIGNAL__ = ${JSON.stringify(output)};\n`,
+    'utf8'
+  );
+}
+
+/** --editorial：不抓取，只为已有日报补写 / 重写 AI 精评 */
+async function runEditorialOnly(existing) {
+  const onlyMissing = process.argv.includes('--missing');
+  const status = llmStatus();
+  if (!status.enabled) {
+    console.error('✖ 未启用大模型（LLM_PROVIDER=off 或 LLM_DISABLED=1），无法生成 AI 精评。');
+    process.exitCode = 1;
+    return;
+  }
+  if (!existing || !existing.days) {
+    console.error('✖ 没有既有日报数据，请先运行 node scripts/fetch-news.mjs');
+    process.exitCode = 1;
+    return;
+  }
+
+  console.log(`▶ AI 每日信号 · 补写 AI 精评（${status.provider} / ${status.model}）`);
+  let changed = false;
+  for (const date of Object.keys(existing.days).sort().reverse()) {
+    const day = existing.days[date];
+    if (!day || !Array.isArray(day.items) || day.items.length === 0) continue;
+    if (onlyMissing && day.editorial && day.editorial.by === 'llm') {
+      console.log(`  · ${date} 已有 AI 精评，跳过`);
+      continue;
+    }
+    const editorial = await generateEditorial(date, day.items);
+    if (editorial) {
+      day.editorial = editorial;
+      changed = true;
+      console.log(`  ✓ ${date} AI 精评：${editorial.headline}（${editorial.modelResolved}）`);
+    } else {
+      console.log(`  ! ${date} AI 精评生成失败，保留原状`);
+    }
+  }
+
+  if (!changed) {
+    console.log('  没有写入任何变更。');
+    return;
+  }
+  existing.meta = { ...(existing.meta || {}), generatedAt: new Date().toISOString(), llm: status.enabled, llmProvider: status.provider, llmModel: status.model };
+  await writeOutput(existing);
+  console.log(`✔ 已写入 AI 精评：${Object.keys(existing.days).filter((d) => existing.days[d].editorial).length} 天`);
+}
+
 async function main() {
-  console.log('▶ AI 每日信号 · 开始抓取');
   const existing = await loadExisting();
+  if (EDITORIAL_ONLY) {
+    await runEditorialOnly(existing);
+    return;
+  }
+
+  console.log('▶ AI 每日信号 · 开始抓取');
   const days = { ...(existing?.days || {}) };
 
   const results = await Promise.allSettled([
@@ -408,9 +452,8 @@ async function main() {
     if (items.length === 0) continue;
     const day = await buildDay(date, items, days[date]);
     days[date] = day;
-    console.log(
-      `  ✓ ${date} 生成日报：${day.items.length} 条 · ${day.themes.length} 个主题 · 分析来源 ${[...new Set(day.items.map((i) => i.analysisBy))].join('/')}`
-    );
+    const editorialNote = day.editorial ? `AI 精评：${day.editorial.headline}` : 'AI 精评：未生成（回退为无精评）';
+    console.log(`  ✓ ${date} 生成日报：${day.items.length} 条 · ${day.themes.length} 个主题 · ${editorialNote}`);
   }
 
   reconcileDays(days);
@@ -429,7 +472,9 @@ async function main() {
       latestDate: keep[0] || null,
       totalDays: keep.length,
       timezone: 'Asia/Shanghai',
-      llm: llmEnabled(),
+      llm: llmStatus().enabled,
+      llmProvider: llmStatus().provider,
+      llmModel: llmStatus().model,
       sources: [...SOURCES.map(({ key, name, url, lang }) => ({ key, name, url, lang })), { key: 'hackernews', name: 'Hacker News', url: 'https://news.ycombinator.com', lang: 'en' }],
     },
     days: prunedDays,
@@ -447,9 +492,7 @@ async function main() {
     return;
   }
 
-  await mkdir(path.dirname(OUT_JSON), { recursive: true });
-  await writeFile(OUT_JSON, JSON.stringify(output), 'utf8');
-  await writeFile(OUT_JS, `/* 自动生成，请勿手改。由 scripts/fetch-news.mjs 输出 */\nwindow.__AI_SIGNAL__ = ${JSON.stringify(output)};\n`, 'utf8');
+  await writeOutput(output);
 
   const latest = prunedDays[keep[0]];
   console.log(`✔ 写入完成：${keep.length} 天（最新 ${output.meta.latestDate}，${latest.items.length} 条）`);

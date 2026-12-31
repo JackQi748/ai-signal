@@ -36,10 +36,12 @@ jobs:
 
       - name: 抓取并生成日报
         env:
-          # 可选：配置仓库 Secret / Variable 后启用大模型增强分析，不配置则使用内置规则分析
+          # AI 精评：配置 Secret LLM_API_KEY 后走你自己的模型；不配置则用免 key 的公共接口；
+          # 设 Variable LLM_PROVIDER=off 可关闭精评。卡片分析始终由内置规则引擎生成（标注「规则解读」）。
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_BASE_URL: ${{ vars.LLM_BASE_URL }}
           LLM_MODEL: ${{ vars.LLM_MODEL }}
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
           WINDOW_HOURS: "36"
           MAX_DAYS: "14"
         run: node scripts/fetch-news.mjs
